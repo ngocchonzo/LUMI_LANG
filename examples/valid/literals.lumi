@@ -1,0 +1,6 @@
+let count = 0;
+let label = "Lumi";
+let active = true;
+say(count);
+say(label);
+say(active);

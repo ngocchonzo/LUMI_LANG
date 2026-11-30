@@ -1,0 +1,3 @@
+say(true || false && false);
+say(!false);
+say((1 < 2) && (2 < 3));

@@ -8,6 +8,7 @@ LumiLang is a small, beginner-friendly programming language with a Python- and J
 
 - [Project structure](#project-structure)
 - [Requirements](#requirements)
+- [Generate the lexer and parser](#generate-the-lexer-and-parser)
 - [Build the backend](#build-the-backend)
 - [Run a LumiLang program](#run-a-lumilang-program)
 - [Use the VS Code extension](#use-the-vs-code-extension)
@@ -57,6 +58,26 @@ Check that Java and Maven are available:
 java -version
 mvn -version
 ```
+
+## Generate the lexer and parser
+
+The source grammar is `backend/src/main/antlr4/lumilang/antlr/LumiLang.g4`. From the repository root, run:
+
+```sh
+cd backend
+mvn generate-sources
+cd ..
+```
+
+The Maven ANTLR plugin generates these files in `backend/target/generated-sources/antlr4/lumilang/antlr/`:
+
+| Generated file | Role |
+| --- | --- |
+| `LumiLangLexer.java` | Splits the source into tokens such as `LET` and `IDENTIFIER`. |
+| `LumiLangParser.java` | Creates rule contexts such as `ProgramContext` and `IfStatementContext`. |
+| `LumiLangVisitor.java`, `LumiLangBaseVisitor.java` | Visitor API used by the interpreter. |
+
+Edit `LumiLang.g4` when changing syntax. The generated Java files are recreated by Maven and ignored by Git. The handwritten syntax error listener is separate from these generated files.
 
 ## Build the backend
 

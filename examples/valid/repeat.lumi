@@ -1,0 +1,5 @@
+let counter = 0;
+repeat 3 {
+    set counter = counter + 1;
+}
+say(counter);

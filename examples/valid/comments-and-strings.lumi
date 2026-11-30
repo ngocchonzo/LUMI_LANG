@@ -1,0 +1,3 @@
+// A comment is ignored by the lexer.
+say("Hello\nLumi");
+say("A quote: \"");

@@ -1,5 +1,6 @@
 grammar LumiLang;
 
+// Entry point and statement alternatives are named for the interpreter visitor.
 program
     : statement* EOF
     ;
@@ -40,6 +41,9 @@ expression
     : logicalOr
     ;
 
+// From lower to higher precedence: ||, &&, equality, comparison,
+// addition/subtraction, multiplication/division, unary, then primary.
+// Repeated binary operators at the same level group left to right.
 logicalOr
     : logicalAnd (OR logicalAnd)*
     ;
@@ -53,7 +57,7 @@ equality
     ;
 
 comparison
-    : additive ((GREATER | GREATER_EQUAL | LESS | LESS_EQUAL) additive)*
+    : additive ((GREATER | GREATER_EQUAL | LESS | LESS_EQUAL) additive)?
     ;
 
 additive
@@ -78,6 +82,8 @@ primary
     | LPAREN expression RPAREN
     ;
 
+// Keywords precede IDENTIFIER so exact words become reserved tokens.
+// Names such as "letter" remain identifiers (the lexer selects the longest match).
 LET          : 'let';
 SET          : 'set';
 SAY          : 'say';
@@ -87,6 +93,7 @@ REPEAT       : 'repeat';
 TRUE         : 'true';
 FALSE        : 'false';
 
+// Longer operators (==, !=, >=, <=, &&, ||) are single tokens.
 ASSIGN       : '=';
 EQUAL        : '==';
 NOT_EQUAL    : '!=';
@@ -107,8 +114,11 @@ LBRACE       : '{';
 RBRACE       : '}';
 SEMI         : ';';
 
+// The minus sign is a separate token and is parsed by unary.
 NUMBER       : [0-9]+ ('.' [0-9]+)?;
-STRING       : '"' ('\\' . | ~["\\\r\n])* '"';
+// Only escapes that the interpreter decodes are legal source syntax.
+STRING       : '"' ('\\' [nrt"\\] | ~["\\\r\n])* '"';
+// This token is named IDENTIFIER, rather than ID, in generated parser contexts.
 IDENTIFIER   : [a-zA-Z_] [a-zA-Z_0-9]*;
 LINE_COMMENT : '//' ~[\r\n]* -> skip;
 WS           : [ \t\r\n]+ -> skip;

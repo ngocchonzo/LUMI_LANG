@@ -1,0 +1,6 @@
+let passed = false;
+if (passed) {
+    say("Passed");
+} else {
+    say("Try again");
+}
