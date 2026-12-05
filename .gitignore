@@ -2,6 +2,11 @@
 backend/target/
 *.class
 
+# Local copies of the project brief and four-week plan
+/docs/LUMILANG – MINI PROGRAMMING LANGUAGE.pdf
+/docs/LUMILANG – MINI PROGRAMMING LANGUAGE (1).pdf
+/docs/bao-cao-thanh-vien-2.md
+
 # VS Code extension / Node.js
 vscode-extension/node_modules/
 vscode-extension/out/

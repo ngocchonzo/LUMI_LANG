@@ -67,27 +67,11 @@ public final class LumiInterpreter extends LumiLangBaseVisitor<Object> {
     }
 
     @Override
-    public Object visitIfStatementOnly(LumiLangParser.IfStatementOnlyContext ctx) {
-        int step = beginStatement(ctx);
-        // Record the branch decision before visiting its body so trace order follows execution.
-        finishStatement(ctx, step);
-        visit(ctx.ifStatement());
-        return null;
-    }
-
-    @Override
-    public Object visitRepeatStatementOnly(LumiLangParser.RepeatStatementOnlyContext ctx) {
-        int step = beginStatement(ctx);
-        // The repeat entry is a step of its own; each executed body statement follows it.
-        finishStatement(ctx, step);
-        visit(ctx.repeatStatement());
-        return null;
-    }
-
-    @Override
     public Object visitIfStatement(LumiLangParser.IfStatementContext ctx) {
+        int step = beginStatement(ctx);
         boolean condition = requireBoolean(visit(ctx.expression()), ctx.expression().getStart(),
                 "if condition");
+        finishStatement(ctx, step);
         if (condition) {
             visit(ctx.block(0));
         } else if (ctx.ELSE() != null) {
@@ -102,6 +86,7 @@ public final class LumiInterpreter extends LumiLangBaseVisitor<Object> {
 
     @Override
     public Object visitRepeatStatement(LumiLangParser.RepeatStatementContext ctx) {
+        int step = beginStatement(ctx);
         Object value = visit(ctx.expression());
         if (!(value instanceof Double number) || number < 0 || number != Math.floor(number)
                 || number > MAX_EXECUTED_STATEMENTS) {
@@ -109,6 +94,7 @@ public final class LumiInterpreter extends LumiLangBaseVisitor<Object> {
                     "repeat requires a whole number between 0 and 1,000.");
         }
         int count = number.intValue();
+        finishStatement(ctx, step);
         for (int i = 0; i < count; i++) {
             visit(ctx.block());
         }
@@ -154,7 +140,8 @@ public final class LumiInterpreter extends LumiLangBaseVisitor<Object> {
         for (int i = 1; i < ctx.comparison().size(); i++) {
             Object right = visit(ctx.comparison(i));
             String operator = ctx.getChild(2 * i - 1).getText();
-            boolean equal = value != null && value.getClass() == right.getClass() && value.equals(right);
+            boolean equal = value instanceof Double left && right instanceof Double other
+                    ? left.doubleValue() == other.doubleValue() : value.equals(right);
             value = operator.equals("==") ? equal : !equal;
         }
         return value;
@@ -185,8 +172,9 @@ public final class LumiInterpreter extends LumiLangBaseVisitor<Object> {
             Object right = visit(ctx.multiplicative(i));
             double leftNumber = requireNumber(value, ctx.getStart(), "arithmetic");
             double rightNumber = requireNumber(right, ctx.multiplicative(i).getStart(), "arithmetic");
-            value = ctx.getChild(2 * i - 1).getText().equals("+")
+            double result = ctx.getChild(2 * i - 1).getText().equals("+")
                     ? leftNumber + rightNumber : leftNumber - rightNumber;
+            value = finiteNumber(result, ctx.getStart());
         }
         return value;
     }
@@ -202,9 +190,9 @@ public final class LumiInterpreter extends LumiLangBaseVisitor<Object> {
                 if (rightNumber == 0) {
                     throw error("RUNTIME", ctx.unary(i).getStart(), "Cannot divide by zero.");
                 }
-                value = leftNumber / rightNumber;
+                value = finiteNumber(leftNumber / rightNumber, ctx.getStart());
             } else {
-                value = leftNumber * rightNumber;
+                value = finiteNumber(leftNumber * rightNumber, ctx.getStart());
             }
         }
         return value;
@@ -220,7 +208,7 @@ public final class LumiInterpreter extends LumiLangBaseVisitor<Object> {
 
     @Override
     public Object visitPrimary(LumiLangParser.PrimaryContext ctx) {
-        if (ctx.NUMBER() != null) return Double.parseDouble(ctx.NUMBER().getText());
+        if (ctx.NUMBER() != null) return finiteNumber(Double.parseDouble(ctx.NUMBER().getText()), ctx.getStart());
         if (ctx.STRING() != null) return decodeString(ctx.STRING().getText());
         if (ctx.TRUE() != null) return true;
         if (ctx.FALSE() != null) return false;
@@ -264,20 +252,38 @@ public final class LumiInterpreter extends LumiLangBaseVisitor<Object> {
         return new LumiException(type, token.getLine(), token.getCharPositionInLine() + 1, message);
     }
 
+    private static double finiteNumber(double value, Token token) {
+        if (Double.isFinite(value)) return value;
+        throw error("RUNTIME", token, "Number exceeds the supported range.");
+    }
+
     private static String format(Object value) {
         if (value instanceof Double number) {
-            if (number == Math.rint(number)) return Long.toString((long) number.doubleValue());
+            if (number == Math.rint(number) && number >= -0x1p63 && number < 0x1p63) {
+                return Long.toString(number.longValue());
+            }
             return Double.toString(number);
         }
         return String.valueOf(value);
     }
 
     private static String decodeString(String literal) {
-        String body = literal.substring(1, literal.length() - 1);
-        return body.replace("\\n", "\n")
-                .replace("\\r", "\r")
-                .replace("\\t", "\t")
-                .replace("\\\"", "\"")
-                .replace("\\\\", "\\");
+        StringBuilder value = new StringBuilder();
+        for (int i = 1; i < literal.length() - 1; i++) {
+            char ch = literal.charAt(i);
+            if (ch != '\\') {
+                value.append(ch);
+                continue;
+            }
+            char escaped = literal.charAt(++i);
+            switch (escaped) {
+                case 'n' -> value.append('\n');
+                case 'r' -> value.append('\r');
+                case 't' -> value.append('\t');
+                case '"', '\\' -> value.append(escaped);
+                default -> value.append('\\').append(escaped);
+            }
+        }
+        return value.toString();
     }
 }

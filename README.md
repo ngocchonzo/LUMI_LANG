@@ -13,7 +13,7 @@ LumiLang is a small, beginner-friendly programming language with a Python- and J
 - [Run a LumiLang program](#run-a-lumilang-program)
 - [Use the VS Code extension](#use-the-vs-code-extension)
 - [Current language features](#current-language-features)
-- [Examples](#examples)
+- [Example program](#example-program)
 - [Backend JSON interface](#backend-json-interface)
 - [Development commands](#development-commands)
 - [Known limits](#known-limits)
@@ -24,6 +24,7 @@ LumiLang is a small, beginner-friendly programming language with a Python- and J
 .
 ├── backend/
 │   ├── pom.xml                         # Maven build and Java dependencies
+│   ├── src/test/java/lumilang/          # Interpreter acceptance tests
 │   └── src/main/
 │       ├── antlr4/lumilang/antlr/
 │       │   └── LumiLang.g4              # Language grammar
@@ -38,7 +39,8 @@ LumiLang is a small, beginner-friendly programming language with a Python- and J
 │   ├── syntaxes/                        # LumiLang syntax highlighting grammar
 │   └── language-configuration.json      # Comments, brackets, and quotes
 ├── docs/
-│   └── json-contract.md                 # Backend/extension communication format
+│   ├── json-contract.md                 # Backend/extension communication format
+│   └── parser-context-handoff.md        # ANTLR parser contexts for the interpreter
 ├── examples/
 │   ├── valid/                           # Example program that runs successfully
 │   └── invalid/                         # Syntax and semantic error examples
@@ -91,12 +93,20 @@ cd ..
 
 Maven generates `backend/target/lumilang-backend.jar`. The build also generates the ANTLR lexer, parser, and visitor from `LumiLang.g4`.
 
+To run the interpreter tests from the repository root, use `mvn -f backend/pom.xml test`. The 25 acceptance cases cover program output, variable updates, branch and loop execution, error locations, trace order, and the 1,000-statement limit. The [sample program guide](examples/README.md) lists the expected output and errors.
+
 ## Run a LumiLang program
 
 The backend reads the entire program from standard input and writes one JSON result to standard output. From the repository root, run:
 
 ```sh
 java -jar backend/target/lumilang-backend.jar < examples/valid/score.lumi
+```
+
+In PowerShell, use the pipeline below. The sample prints a score of `85` and records 11 execution steps.
+
+```powershell
+Get-Content -Raw examples/valid/score.lumi | java -jar backend/target/lumilang-backend.jar
 ```
 
 The JSON result includes `success`, `output`, `errors`, `trace`, and `variables`. A successful run returns the program's display output and final variable values. If the program has a syntax, semantic, or runtime error, the result includes its type, line, column, and message.
@@ -122,7 +132,7 @@ The extension is designed to run from this repository checkout. Its runner expec
    cd ..
    ```
 
-3. Open the repository in VS Code and open a `.lumi` file, such as `examples/valid/score.lumi`.
+3. Open the repository root in VS Code, select **Run LumiLang Extension** in **Run and Debug**, and press **F5**. In the Extension Development Host window, open a `.lumi` file such as `examples/valid/score.lumi`.
 4. Run **LumiLang: Run** from the Command Palette or the editor title actions menu.
 5. Read the program output and any error messages in the **LumiLang** Output panel. Errors are also marked in the editor as diagnostics.
 
@@ -152,7 +162,7 @@ Statements inside blocks still use semicolons where required. `if` and `repeat` 
 - **Comments:** `//` starts a comment that continues to the end of the line.
 - **String escapes:** `\n`, `\r`, `\t`, `\"`, and `\\`.
 
-Arithmetic and comparison operators require numeric values. Conditions and Boolean operators require Boolean values. Comparing values with `==` or `!=` checks both their type and value.
+Arithmetic and ordered comparisons require numbers. Numeric literals and arithmetic results use finite double-precision values. Overflow produces a runtime error. Conditions and Boolean operators require Boolean values. Equality (`==`, `!=`) checks both type and value.
 
 ### Example program
 
